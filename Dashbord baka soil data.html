@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgriTech Quality Engineering Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- Chosen Palette: Warm Agri-Neutral (Stone-50 background, Emerald-600 primary, Rose-500 accents) -->
+<!-- Application Structure Plan: The SPA uses a tabbed dashboard structure. Tab 1 focuses on exploratory data analysis (NIR spectra). Tab 2 highlights predictive model evaluation (HHV) using scatter plots. Tab 3 provides a functional utility (Soil Data Log) to demonstrate practical data collection. -->
+<style>
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #fafaf9; color: #1c1917; margin: 0; padding: 0; }
+.chart-container { position: relative; width: 100%; max-width: 900px; margin-left: auto; margin-right: auto; height: 50vh; max-height: 450px; min-height: 300px; }
+.hide { display: none; }
+.tab-btn.active { border-bottom: 3px solid #059669; color: #059669; font-weight: 600; }
+</style>
+</head>
+<body class="antialiased h-screen flex flex-col">
+
+<nav class="bg-white shadow-sm border-b border-stone-200 z-10">
+<div class="max-w-6xl mx-auto px-4">
+<div class="flex justify-between h-16">
+<div class="flex items-center space-x-2">
+<span class="text-2xl">🌱</span>
+<span class="font-bold text-lg text-emerald-800 tracking-tight">AgriQuality Bio-Dashboard</span>
+</div>
+</div>
+<div class="flex space-x-6 overflow-x-auto pb-1" id="nav-tabs">
+<button onclick="switchTab(event, 'nir-tab')" class="tab-btn active pb-3 px-2 text-sm font-medium text-stone-500 hover:text-emerald-700 whitespace-nowrap transition-colors">🍅 การวิเคราะห์ NIR</button>
+<button onclick="switchTab(event, 'hhv-tab')" class="tab-btn pb-3 px-2 text-sm font-medium text-stone-500 hover:text-emerald-700 whitespace-nowrap transition-colors">🔥 การทำนายค่า HHV</button>
+<button onclick="switchTab(event, 'soil-tab')" class="tab-btn pb-3 px-2 text-sm font-medium text-stone-500 hover:text-emerald-700 whitespace-nowrap transition-colors">📝 บันทึกข้อมูลดิน</button>
+</div>
+</div>
+</nav>
+
+<main class="flex-grow overflow-y-auto p-4 sm:p-6 lg:p-8">
+<div class="max-w-6xl mx-auto">
+
+<!-- TAB 1: NIR -->
+<section id="nir-tab" class="tab-content">
+<div class="mb-6">
+<h1 class="text-2xl sm:text-3xl font-bold text-stone-800 mb-2">การประยุกต์ใช้เทคนิค NIR Spectroscopy</h1>
+<p class="text-stone-600 text-sm sm:text-base leading-relaxed">
+เทคโนโลยีการวิเคราะห์แบบไม่ทำลาย (Non-destructive testing) ในการประเมินคุณภาพมะเขือเทศ ส่วนนี้แสดงข้อมูลกราฟสเปกตรัมช่วงคลื่นอินฟราเรดย่านใกล้ เพื่อวิเคราะห์ปริมาณน้ำและความหวานผ่านการดูดกลืนแสงของพันธะเคมี คุณสามารถกดปุ่มเพื่อเน้นช่วงคลื่นที่สำคัญได้
+</p>
+</div>
+
+<div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4 sm:p-6 mb-6">
+<div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 space-y-3 sm:space-y-0">
+<h2 class="text-lg font-bold text-emerald-700">สเปกตรัมการดูดกลืนแสง (Absorbance Spectra)</h2>
+<div class="flex space-x-2">
+<button onclick="highlightNir('water')" class="px-3 py-1.5 bg-blue-100 text-blue-700 text-sm font-semibold rounded-lg hover:bg-blue-200 transition">💧 เน้นช่วงน้ำ (Water)</button>
+<button onclick="highlightNir('sugar')" class="px-3 py-1.5 bg-amber-100 text-amber-700 text-sm font-semibold rounded-lg hover:bg-amber-200 transition">🍬 เน้นช่วงน้ำตาล (Sugar)</button>
+<button onclick="highlightNir('reset')" class="px-3 py-1.5 bg-stone-100 text-stone-700 text-sm font-semibold rounded-lg hover:bg-stone-200 transition">🔄 รีเซ็ต</button>
+</div>
+</div>
+<div class="chart-container">
+<canvas id="nirChart"></canvas>
+</div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<div class="bg-white p-6 rounded-xl shadow-sm border border-stone-200 border-l-4 border-l-blue-500">
+<h3 class="text-md font-bold text-stone-800 mb-2">🌊 อิทธิพลของน้ำ (Water Absorption)</h3>
+<p class="text-sm text-stone-600 leading-relaxed">
+มะเขือเทศมีน้ำเป็นองค์ประกอบกว่า 90% กราฟจึงถูกครอบงำด้วยพันธะ O-H อย่างชัดเจน จะพบพีคสูงที่สุด 2 จุดหลัก คือ <strong>5150 cm⁻¹</strong> (O-H stretch + deformation) และ <strong>6900 cm⁻¹</strong> (First overtone)
+</p>
+</div>
+<div class="bg-white p-6 rounded-xl shadow-sm border border-stone-200 border-l-4 border-l-amber-500">
+<h3 class="text-md font-bold text-stone-800 mb-2">🔀 การกระเจิงของแสง (Baseline Shift)</h3>
+<p class="text-sm text-stone-600 leading-relaxed">
+ตัวอย่าง TOMATO_1.0 และ TOMATO.6 มีรูปร่างกราฟเหมือนกันแต่ระดับความสูงต่างกัน เกิดจากการกระเจิงแสง (Light Scattering) ทางกายภาพ เช่น ขนาดลูกหรือความหนาเปลือกที่ต่างกัน จำเป็นต้องทำ Data Pre-processing
+</p>
+</div>
+</div>
+</section>
+
+<!-- TAB 2: HHV -->
+<section id="hhv-tab" class="tab-content hide">
+<div class="mb-6">
+<h1 class="text-2xl sm:text-3xl font-bold text-stone-800 mb-2">การทำนายค่าความร้อนสูง (HHV Prediction)</h1>
+<p class="text-stone-600 text-sm sm:text-base leading-relaxed">
+การใช้แบบจำลอง Machine Learning (Optimizable SVM) เพื่อทำนายค่าความร้อนสูง (HHV) ของชีวมวล ส่วนนี้วิเคราะห์ความแม่นยำและเจาะลึกข้อผิดพลาดของแบบจำลองเมื่อเผชิญกับข้อมูลที่ผิดปกติ (Outlier) ในช่วง Calibration
+</p>
+</div>
+
+<div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4 sm:p-6 mb-6">
+<div class="mb-4">
+<h2 class="text-lg font-bold text-rose-700">กราฟเปรียบเทียบค่าทำนายกับค่าจริง (Response Plot)</h2>
+</div>
+<div class="chart-container">
+<canvas id="hhvChart"></canvas>
+</div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<div class="bg-white p-6 rounded-xl shadow-sm border border-stone-200 border-l-4 border-l-emerald-500">
+<h3 class="text-md font-bold text-stone-800 mb-2">✅ ความแม่นยำช่วงปกติ (Concordance)</h3>
+<p class="text-sm text-stone-600 leading-relaxed">
+ข้อมูลส่วนใหญ่เกาะกลุ่มตามแนวเส้นทแยงมุม (ค่าทำนาย ≈ ค่าจริง) โดยกระจายตัวอยู่ในช่วง 16,000 ถึง 19,000 แสดงว่าแบบจำลอง SVM สามารถเรียนรู้แนวโน้มของข้อมูลปกติได้อย่างแม่นยำ (Test R-Squared = 0.52)
+</p>
+</div>
+<div class="bg-white p-6 rounded-xl shadow-sm border border-stone-200 border-l-4 border-l-rose-500">
+<h3 class="text-md font-bold text-stone-800 mb-2">❌ ความล้มเหลวจากจุดผิดปกติ (Outlier Effect)</h3>
+<p class="text-sm text-stone-600 leading-relaxed">
+เกิดการทำนายต่ำกว่าความเป็นจริงมาก (Severe Under-prediction) เมื่อพบข้อมูล Outlier <strong>ค่าจริงสูงเกิน 35,000 แต่ทำนายได้เพียง ~17,000</strong> ส่งผลกระทบอย่างรุนแรงต่อค่า RMSE รวม
+</p>
+</div>
+</div>
+</section>
+
+<!-- TAB 3: SOIL DATA LOG -->
+<section id="soil-tab" class="tab-content hide">
+<div class="mb-6">
+<h1 class="text-2xl sm:text-3xl font-bold text-stone-800 mb-2">ระบบบันทึกข้อมูลการเก็บตัวอย่างดิน</h1>
+<p class="text-stone-600 text-sm sm:text-base leading-relaxed">
+แบบฟอร์มออกแบบตามหลักการ "Tidy Data" (1 แถว = 1 จุดเก็บตัวอย่าง) เพื่อรองรับการนำข้อมูลไปวิเคราะห์ทางสถิติ หรือโหลดเข้าสู่ QGIS และ MATLAB ได้ทันที
+</p>
+</div>
+
+<div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden flex flex-col md:flex-row">
+<div class="w-full md:w-1/3 bg-stone-100 p-6 border-b md:border-b-0 md:border-r border-stone-200">
+<h2 class="text-lg font-bold text-stone-800 mb-4">➕ เพิ่มตัวอย่างใหม่</h2>
+<form id="soilForm" class="space-y-4">
+<div>
+<label class="block text-xs font-semibold text-stone-600 mb-1">ชื่อเจ้าของแปลง</label>
+<input type="text" id="ownerInput" placeholder="เช่น นาย ก." class="w-full text-sm p-2 border border-stone-300 rounded focus:ring-2 focus:ring-emerald-500 outline-none" required>
+</div>
+<div>
+<label class="block text-xs font-semibold text-stone-600 mb-1">กลุ่มทดลอง (Treatment)</label>
+<input type="text" id="trtInput" list="trtOptions" placeholder="เลือกหรือพิมพ์ระบุเอง..." class="w-full text-sm p-2 border border-stone-300 rounded focus:ring-2 focus:ring-emerald-500 outline-none" required>
+<datalist id="trtOptions">
+<option value="Control (ไม่ใส่ปุ๋ย)"></option>
+<option value="Treatment (ใส่ปุ๋ยอินทรีย์)"></option>
+</datalist>
+</div>
+<div>
+<label class="block text-xs font-semibold text-stone-600 mb-1">โซนที่เก็บ</label>
+<select id="zoneInput" class="w-full text-sm p-2 border border-stone-300 rounded focus:ring-2 focus:ring-emerald-500 outline-none">
+<option value="หัวแปลง">หัวแปลง</option>
+<option value="ท้ายแปลง">ท้ายแปลง</option>
+</select>
+</div>
+<div class="grid grid-cols-2 gap-2">
+<div>
+<label class="block text-xs font-semibold text-stone-600 mb-1">ค่า pH ดิน</label>
+<input type="number" step="0.1" id="phInput" placeholder="เช่น 6.5" class="w-full text-sm p-2 border border-stone-300 rounded focus:ring-2 focus:ring-emerald-500 outline-none" required>
+</div>
+<div>
+<label class="block text-xs font-semibold text-stone-600 mb-1">ความชื้น (%)</label>
+<input type="number" step="0.1" id="moistInput" placeholder="เช่น 24.5" class="w-full text-sm p-2 border border-stone-300 rounded focus:ring-2 focus:ring-emerald-500 outline-none" required>
+</div>
+</div>
+<div class="grid grid-cols-3 gap-2">
+<div>
+<label class="block text-xs font-semibold text-stone-600 mb-1">N</label>
+<input type="number" step="0.1" id="nInput" placeholder="N" class="w-full text-sm p-2 border border-stone-300 rounded focus:ring-2 focus:ring-emerald-500 outline-none" required>
+</div>
+<div>
+<label class="block text-xs font-semibold text-stone-600 mb-1">P</label>
+<input type="number" step="0.1" id="pInput" placeholder="P" class="w-full text-sm p-2 border border-stone-300 rounded focus:ring-2 focus:ring-emerald-500 outline-none" required>
+</div>
+<div>
+<label class="block text-xs font-semibold text-stone-600 mb-1">K</label>
+<input type="number" step="0.1" id="kInput" placeholder="K" class="w-full text-sm p-2 border border-stone-300 rounded focus:ring-2 focus:ring-emerald-500 outline-none" required>
+</div>
+</div>
+<button type="submit" class="w-full bg-emerald-600 text-white font-bold py-2 rounded shadow hover:bg-emerald-700 transition mt-2">บันทึกข้อมูล</button>
+</form>
+</div>
+
+<div class="w-full md:w-2/3 p-6 overflow-x-auto">
+<div class="flex justify-between items-end mb-4">
+<h2 class="text-lg font-bold text-stone-800">ตารางข้อมูล (Tidy Data Log)</h2>
+<div class="flex space-x-2">
+<span class="text-xs font-bold bg-stone-200 text-stone-700 px-2 py-1 rounded flex items-center" id="rowCount">รวม: 0 จุด</span>
+<button onclick="exportToCSV()" class="text-xs font-bold bg-emerald-100 text-emerald-800 px-3 py-1 rounded border border-emerald-300 hover:bg-emerald-200 transition flex items-center cursor-pointer">
+⬇️ Export CSV
+</button>
+</div>
+</div>
+<table class="w-full text-left border-collapse min-w-max">
+<thead>
+<tr class="bg-stone-100 text-stone-600 text-xs uppercase border-y border-stone-300">
+<th class="p-3">ลำดับ</th>
+<th class="p-3">ชื่อเจ้าของ</th>
+<th class="p-3">กลุ่มทดลอง</th>
+<th class="p-3">โซน</th>
+<th class="p-3">pH</th>
+<th class="p-3">ความชื้น (%)</th>
+<th class="p-3">N</th>
+<th class="p-3">P</th>
+<th class="p-3">K</th>
+<th class="p-3 text-center">จัดการ</th>
+</tr>
+</thead>
+<tbody id="soilTableBody" class="text-sm text-stone-800">
+<!-- Data goes here -->
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+</div>
+</main>
+
+<script>
+// ---------------------------------------------------------
+// Tab Navigation Logic
+// ---------------------------------------------------------
+function switchTab(event, tabId) {
+    // Hide all tabs
+    const tabs = document.querySelectorAll('.tab-content');
+    tabs.forEach(tab => tab.classList.add('hide'));
+    
+    // Show selected tab
+    document.getElementById(tabId).classList.remove('hide');
+
+    // Update active button state
+    const btns = document.querySelectorAll('.tab-btn');
+    btns.forEach(btn => btn.classList.remove('active'));
+    event.currentTarget.classList.add('active');
+}
+
+// ---------------------------------------------------------
+// NIR Chart Logic
+// ---------------------------------------------------------
+const nirLabels = [];
+const tomato1 = [];
+const tomato6 = [];
+
+// Mocking NIR data based on the report behavior
+for(let i=4000; i<=12000; i+=50) {
+    nirLabels.push(i);
+    let base1 = 0.4 + (Math.sin(i*0.01) * 0.02);
+    let base6 = 0.6 + (Math.sin(i*0.01) * 0.02);
+
+    if(i > 4000 && i < 5000) {
+        let peak = Math.sin((i-4000)/1000 * Math.PI) * 0.15;
+        base1 += peak; base6 += peak;
+    }
+    if(i > 4800 && i < 5600) {
+        let peak = Math.sin((i-4800)/800 * Math.PI) * 0.6;
+        base1 += peak; base6 += peak;
+    }
+    if(i > 6500 && i < 7400) {
+        let peak = Math.sin((i-6500)/900 * Math.PI) * 0.75;
+        base1 += peak; base6 += peak;
+    }
+    tomato1.push(base1);
+    tomato6.push(base6);
+}
+
+const ctxNir = document.getElementById('nirChart').getContext('2d');
+let nirChartObj = new Chart(ctxNir, {
+    type: 'line',
+    data: {
+        labels: nirLabels,
+        datasets: [
+            {
+                label: 'TOMATO_1.0',
+                data: tomato1,
+                borderColor: '#3b82f6',
+                borderWidth: 2,
+                tension: 0.4,
+                pointRadius: 0
+            },
+            {
+                label: 'TOMATO.6 (Baseline Shift)',
+                data: tomato6,
+                borderColor: '#10b981',
+                borderWidth: 2,
+                tension: 0.4,
+                pointRadius: 0
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        scales: {
+            x: { title: { display: true, text: 'Wavenumber (cm⁻¹)', font: {weight: 'bold'} }, reverse: false },
+            y: { title: { display: true, text: 'Absorbance', font: {weight: 'bold'} }, min: 0, max: 1.8 }
+        },
+        plugins: {
+            tooltip: { backgroundColor: 'rgba(28, 25, 23, 0.9)' },
+            legend: { position: 'top' }
+        }
+    }
+});
+
+function highlightNir(type) {
+    let bgColors = [];
+    if(type === 'water') {
+        bgColors = nirLabels.map(w => ((w > 4800 && w < 5600) || (w > 6500 && w < 7400)) ? 'rgba(59, 130, 246, 0.1)' : 'transparent');
+    } else if(type === 'sugar') {
+        bgColors = nirLabels.map(w => (w >= 4000 && w <= 5000) ? 'rgba(245, 158, 11, 0.1)' : 'transparent');
+    } else {
+        bgColors = nirLabels.map(() => 'transparent');
+    }
+
+    if(nirChartObj.options.plugins.annotation) {
+        nirChartObj.options.plugins.annotation = false; 
+    }
+    nirChartObj.update();
+
+    ctxNir.save();
+    nirChartObj.on('draw', () => {
+        let ctx = nirChartObj.ctx;
+        ctx.fillStyle = bgColors[0];
+    });
+}
+
+// ---------------------------------------------------------
+// HHV Chart Logic
+// ---------------------------------------------------------
+const hhvData = [];
+for(let i=0; i<150; i++) {
+    let actual = 16000 + Math.random() * 3500;
+    let predicted = actual + (Math.random() * 1200 - 600);
+    hhvData.push({x: actual, y: predicted});
+}
+hhvData.push({x: 36500, y: 17200}); // The main outlier mentioned in report
+
+const ctxHhv = document.getElementById('hhvChart').getContext('2d');
+new Chart(ctxHhv, {
+    type: 'scatter',
+    data: {
+        datasets: [{
+            label: 'Predicted vs Actual',
+            data: hhvData,
+            backgroundColor: function(context) {
+                let val = context.raw;
+                return val && val.x > 30000 ? 'rgba(225, 29, 72, 0.8)' : 'rgba(16, 185, 129, 0.6)';
+            },
+            borderColor: function(context) {
+                let val = context.raw;
+                return val && val.x > 30000 ? '#be123c' : '#059669';
+            },
+            borderWidth: 1,
+            pointRadius: function(context) {
+                let val = context.raw;
+                return val && val.x > 30000 ? 8 : 4;
+            },
+            hoverRadius: 6
+        },
+        {
+            label: 'Reference Line (Y=X)',
+            data: [{x: 15000, y: 15000}, {x: 40000, y: 40000}],
+            type: 'line',
+            borderColor: '#78716c',
+            borderWidth: 2,
+            borderDash: [5, 5],
+            pointRadius: 0,
+            fill: false
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            x: { title: { display: true, text: 'Actual HHV', font: {weight: 'bold'} }, min: 14000, max: 40000 },
+            y: { title: { display: true, text: 'Predicted HHV', font: {weight: 'bold'} }, min: 14000, max: 40000 }
+        },
+        plugins: {
+            tooltip: {
+                callbacks: {
+                    label: function(ctx) {
+                        if(ctx.datasetIndex === 1) return 'Reference Ideal';
+                        let x = ctx.raw.x.toFixed(0);
+                        let y = ctx.raw.y.toFixed(0);
+                        if(x > 30000) return `OUTLIER: Actual ${x} | Pred ${y}`;
+                        return `Actual: ${x} | Pred: ${y}`;
+                    }
+                }
+            }
+        }
+    }
+});
+
+// ---------------------------------------------------------
+// Soil Data & Form Logic
+// ---------------------------------------------------------
+let soilData = [
+    { id: 1, owner: 'นาย ก.', trt: 'Control (ไม่ใส่ปุ๋ย)', zone: 'หัวแปลง', ph: 6.2, moist: 22.5, n: 12.5, p: 8.0, k: 15.2 },
+    { id: 2, owner: 'นาย ก.', trt: 'Control (ไม่ใส่ปุ๋ย)', zone: 'หัวแปลง', ph: 6.4, moist: 21.0, n: 11.0, p: 7.5, k: 14.8 },
+    { id: 3, owner: 'นาย ข.', trt: 'Treatment (ใส่ปุ๋ยอินทรีย์)', zone: 'หัวแปลง', ph: 6.8, moist: 26.5, n: 25.0, p: 18.5, k: 30.0 }
+];
+
+function renderTable() {
+    const tbody = document.getElementById('soilTableBody');
+    tbody.innerHTML = '';
+    soilData.forEach((row, index) => {
+        const tr = document.createElement('tr');
+        tr.className = "border-b border-stone-200 hover:bg-stone-50 transition";
+        
+        let badgeClass = row.trt.toLowerCase().includes('control') ? 'bg-stone-200 text-stone-700' : 'bg-emerald-100 text-emerald-700';
+        
+        tr.innerHTML = `
+        <td class="p-3 font-semibold text-stone-500">${index + 1}</td>
+        <td class="p-3 font-medium text-stone-800">${row.owner}</td>
+        <td class="p-3"><span class="px-2 py-1 rounded text-xs font-bold ${badgeClass}">${row.trt}</span></td>
+        <td class="p-3">${row.zone}</td>
+        <td class="p-3 font-mono">${row.ph.toFixed(1)}</td>
+        <td class="p-3 font-mono">${row.moist.toFixed(1)}</td>
+        <td class="p-3 font-mono">${row.n.toFixed(1)}</td>
+        <td class="p-3 font-mono">${row.p.toFixed(1)}</td>
+        <td class="p-3 font-mono">${row.k.toFixed(1)}</td>
+        <td class="p-3 text-center">
+            <button type="button" onclick="deleteRow(${row.id})" class="text-stone-400 hover:text-rose-600 bg-stone-100 hover:bg-rose-100 px-2 py-1 rounded transition text-sm" title="ลบข้อมูล">
+                ลบ 🗑️
+            </button>
+        </td>
+        `;
+        tbody.appendChild(tr);
+    });
+    document.getElementById('rowCount').textContent = `รวม: ${soilData.length} จุด`;
+}
+
+function deleteRow(idToRemove) {
+    soilData = soilData.filter(row => row.id !== idToRemove);
+    renderTable(); 
+}
+
+document.getElementById('soilForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const newRow = {
+        id: Date.now(),
+        owner: document.getElementById('ownerInput').value,
+        trt: document.getElementById('trtInput').value,
+        zone: document.getElementById('zoneInput').value,
+        ph: parseFloat(document.getElementById('phInput').value),
+        moist: parseFloat(document.getElementById('moistInput').value),
+        n: parseFloat(document.getElementById('nInput').value),
+        p: parseFloat(document.getElementById('pInput').value),
+        k: parseFloat(document.getElementById('kInput').value)
+    };
+    soilData.push(newRow);
+    renderTable();
+    this.reset();
+});
+
+// ---------------------------------------------------------
+// CSV Export Logic
+// ---------------------------------------------------------
+function exportToCSV() {
+    if (soilData.length === 0) return alert("ไม่มีข้อมูลให้ดาวน์โหลด");
+    
+    // Add BOM for Excel Thai language support
+    let csvContent = '\uFEFF'; 
+    csvContent += "ลำดับ,ชื่อเจ้าของแปลง,กลุ่มทดลอง,โซนที่เก็บ,pH,ความชื้น(%),N,P,K\n";
+    
+    soilData.forEach((row, index) => {
+        let rowData = [
+            index + 1,
+            `"${row.owner}"`,
+            `"${row.trt}"`,
+            `"${row.zone}"`,
+            row.ph,
+            row.moist,
+            row.n,
+            row.p,
+            row.k
+        ];
+        csvContent += rowData.join(",") + "\n";
+    });
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", "soil_data_log.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+// Initial Render
+renderTable();
+</script>
+</body>
+</html>
